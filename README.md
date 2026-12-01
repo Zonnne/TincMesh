@@ -63,17 +63,27 @@ You need Xcode 15 or later, an Apple Developer account (Network Extensions don't
    ```
    Run the **TincMesh** scheme on a device.
 
+## Setting up a server
+
+[`tools/server/tincmesh-server.sh`](tools/server/tincmesh-server.sh) turns a Linux server into the hub and exit node in one step. Copy it to the server and run it as root, once per device:
+
+```sh
+sh tincmesh-server.sh phone
+```
+
+The first run installs tinc 1.1 and iptables (apk, apt or dnf), creates the network (or adopts the one already in `/etc/tinc`), routes the VPN range into tinc, NATs it out to the Internet so rules can send sites through the server, and starts tinc at boot. Every run prints an invitation URL with a free VPN address assigned, plus a QR code if `qrencode` is installed. `NET`, `NAME`, `PORT`, `RANGE` and `ADDRESS` override the defaults when a network is created. tinc gets its own tun interface, so it can run next to Tailscale or WireGuard.
+
+In TincMesh, tap **Join with Invitation** and paste or scan the URL.
+
 ## Using it with an existing tinc network
 
 On any existing node that the phone can reach (normally a server with a public address):
 
 ```sh
 tinc -n mynet invite phone
-# Optionally add "Ifconfig = 10.0.0.7/24" and "Subnet = 10.0.0.7/32"
-# to the invitation file before it is used, to hand out an address.
 ```
 
-In TincMesh, tap **Join with Invitation** and paste or scan the URL.
+In TincMesh, tap **Join with Invitation** and paste or scan the URL. If the invitation assigns no address (no `Ifconfig`/`Subnet` lines in the invitation file), the app picks a free one in the inviting node's range: the range it announces, or the /24 around its own address. The node's `tinc-up` has to route that range into tinc. To use the server as an exit node, see [Rule-based routing](#rule-based-routing).
 
 You can also exchange host files manually: create a network in the app, share its host file to the server's `hosts/` directory, and import the server's host file under **Settings → Paste/Import Host File**.
 
@@ -143,4 +153,4 @@ The UIKit and NetworkExtension code needs Xcode to build.
 
 ## License
 
-GPL-2.0-or-later, like tinc. See [COPYING](COPYING). tinc is © Ivo Timmermans, Guus Sliepen and others (see `TincCore/tinc/AUTHORS`). Distributing GPL software through the App Store raises licensing questions; consider this before publishing a build there.
+GPL-2.0-or-later, like tinc. See [LICENSE](LICENSE). tinc is © Ivo Timmermans, Guus Sliepen and others (see `TincCore/tinc/AUTHORS`).
