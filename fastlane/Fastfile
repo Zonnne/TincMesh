@@ -167,7 +167,10 @@ platform :ios do
     return nil if host.empty?
     device = "appreview#{Time.now.utc.strftime('%m%d%H%M')}"
     script = File.expand_path("../tools/server/tincmesh-server.sh", __dir__)
-    output = sh("ssh #{host.shellescape} 'sh -s #{device}' < #{script.shellescape}", log: false)
+    # The review network is sandboxed (ISOLATED=1): reviewers can only reach the
+    # demo node, never the server's other networks. DEMO_NET names it.
+    net = ENV["DEMO_NET"] || "appreview"
+    output = sh("ssh #{host.shellescape} 'NET=#{net} ISOLATED=1 sh -s #{device}' < #{script.shellescape}", log: false)
     url = output.lines.map(&:strip).find { |l| l.match?(%r{\A\S+/[A-Za-z0-9_-]{40,}\z}) }
     UI.user_error!("No invitation URL in the server's output:\n#{output}") unless url
     UI.success("Demo invitation for #{device}: #{url}")

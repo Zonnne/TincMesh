@@ -16,6 +16,10 @@
 #   PORT     port tinc listens on     (default: 655)
 #   RANGE    VPN range, a /24         (default: 10.200.0.0/24; the server takes .1)
 #   ADDRESS  public name or IP devices connect to (default: detected)
+#
+# ISOLATED=1 (pass it on every run) makes a sandboxed network, e.g. for App
+# Review on a server that also runs other networks: no forwarding or NAT, and
+# members can only ping this server; everything else on it is unreachable.
 set -eu
 
 die() { echo "tincmesh-server: $*" >&2; exit 1; }
@@ -85,7 +89,15 @@ prefix=${server_ip%.*}
 
 # Forward everything that is not for this server through the kernel, which
 # routes it back into tinc or NATs it out to the Internet.
-grep -qi '^[[:space:]]*Forwarding[[:space:]]*=' "$dir/tinc.conf" || echo "Forwarding = kernel" >> "$dir/tinc.conf"
+if [ -n "${ISOLATED:-}" ]; then
+    # tinc itself must not relay between members either.
+    grep -vi '^[[:space:]]*Forwarding[[:space:]]*=' "$dir/tinc.conf" > "$dir/tinc.conf.tmp" || true
+    echo "Forwarding = off" >> "$dir/tinc.conf.tmp"
+    cat "$dir/tinc.conf.tmp" > "$dir/tinc.conf"
+    rm -f "$dir/tinc.conf.tmp"
+else
+    grep -qi '^[[:space:]]*Forwarding[[:space:]]*=' "$dir/tinc.conf" || echo "Forwarding = kernel" >> "$dir/tinc.conf"
+fi
 
 marker="# Managed by tincmesh-server.sh"
 for script in tinc-up tinc-down; do
@@ -94,6 +106,31 @@ for script in tinc-up tinc-down; do
         echo "Replaced $dir/$script (kept as $script.orig)"
     fi
 done
+if [ -n "${ISOLATED:-}" ]; then
+cat > "$dir/tinc-up" <<EOF
+#!/bin/sh
+$marker (isolated)
+ip link set "\$INTERFACE" up
+ip addr add $server_ip/24 dev "\$INTERFACE"
+# Members may ping this server and get replies; nothing else gets in or through.
+iptables -I INPUT 1 -i "\$INTERFACE" -j DROP
+iptables -I INPUT 1 -i "\$INTERFACE" -p icmp -j ACCEPT
+iptables -I INPUT 1 -i "\$INTERFACE" -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT
+iptables -I FORWARD 1 -i "\$INTERFACE" -j DROP
+iptables -I FORWARD 1 -o "\$INTERFACE" -j DROP
+EOF
+cat > "$dir/tinc-down" <<EOF
+#!/bin/sh
+$marker (isolated)
+iptables -D FORWARD -o "\$INTERFACE" -j DROP
+iptables -D FORWARD -i "\$INTERFACE" -j DROP
+iptables -D INPUT -i "\$INTERFACE" -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT
+iptables -D INPUT -i "\$INTERFACE" -p icmp -j ACCEPT
+iptables -D INPUT -i "\$INTERFACE" -j DROP
+ip addr del $server_ip/24 dev "\$INTERFACE"
+ip link set "\$INTERFACE" down
+EOF
+else
 cat > "$dir/tinc-up" <<EOF
 #!/bin/sh
 $marker
@@ -113,6 +150,7 @@ iptables -D FORWARD -i "\$INTERFACE" -j ACCEPT
 ip addr del $server_ip/24 dev "\$INTERFACE"
 ip link set "\$INTERFACE" down
 EOF
+fi
 chmod 755 "$dir/tinc-up" "$dir/tinc-down"
 
 # --- service ------------------------------------------------------------------
@@ -122,7 +160,13 @@ if tinc -n "$NET" pid >/dev/null 2>&1; then
 elif command -v rc-service >/dev/null; then
     grep -qx "NETWORK: $NET" /etc/conf.d/tinc.networks 2>/dev/null || echo "NETWORK: $NET" >> /etc/conf.d/tinc.networks
     rc-update add tincd default >/dev/null
-    rc-service tincd restart
+    # One OpenRC service runs every network: restarting it would drop the
+    # others, so start just this one when the service is already running.
+    if rc-service tincd status >/dev/null 2>&1; then
+        tincd -n "$NET"
+    else
+        rc-service tincd start
+    fi
 elif command -v systemctl >/dev/null; then
     systemctl enable --now "tinc@$NET"
 else
