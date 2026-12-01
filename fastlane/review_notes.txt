@@ -1,11 +1,15 @@
-TincMesh is a client for tinc (https://www.tinc-vpn.org), an open-source mesh VPN that users self-host. The app does not operate any VPN service or servers of its own and collects no user data. It uses NEPacketTunnelProvider to carry traffic only between the user's own tinc nodes.
+TincMesh is a client for tinc (https://www.tinc-vpn.org), an open-source mesh VPN that users run on their own servers. The app operates no VPN service or servers of its own, has no accounts and collects no data. It uses NEPacketTunnelProvider to carry traffic only between the user's own tinc nodes.
 
-HOW TO TEST
+HOW TO TEST WITH OUR DEMO SERVER
 1. Open TincMesh and tap "Join with Invitation".
-2. Paste the invitation URL below (or tap "Create a Network" to make a standalone network on the device).
-3. Tap the toggle in the navigation bar and allow the VPN configuration.
-4. The device list shows the demo server as online and "Direct"; the VPN icon appears in the status bar.
+2. Paste this invitation URL (single use, valid for 7 days) and tap Join:
+   {{DEMO_INVITATION}}
+3. Tap the switch in the top-right corner and allow the VPN configuration.
+4. The status shows "Connected"; the demo server appears under "Online" as "Direct" with its round-trip time, and the VPN icon appears in the status bar. Tap the server to see its connection details.
 
-Demo invitation: <<ADD A FRESH `tinc invite` URL FROM YOUR DEMO SERVER BEFORE SUBMITTING>>
+TESTING WITHOUT A SERVER
+Tap "Create a Network", enter "home" as the network name, "phone" as the device name and "10.0.0.1/24" as the VPN address, tap Create, then tap the switch in the top-right corner. The tunnel starts and shows "Connected"; this device is the only node in its new network.
 
-Encryption: tunnel traffic is encrypted with the standard, published algorithms implemented by tinc 1.1 (Ed25519, X25519, ChaCha20-Poly1305). No proprietary cryptography. The app is not distributed in France or mainland China.
+Encryption: tunnel traffic is encrypted with standard, published algorithms implemented by tinc 1.1 (Ed25519, X25519, ChaCha20-Poly1305). No proprietary cryptography. The app is not distributed in France or mainland China.
+
+Source code (GPL-2.0-or-later): https://github.com/Zonnne/TincMesh

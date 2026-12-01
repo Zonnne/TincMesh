@@ -104,20 +104,7 @@ platform :ios do
       run_precheck_before_submit: false
     )
 
-    # Review details go through asc. Apple requires the contact fields on every
-    # update, so they come from the environment and are never committed:
-    #   REVIEW_FIRST_NAME, REVIEW_LAST_NAME, REVIEW_EMAIL, REVIEW_PHONE (+country code)
-    contact = %w[REVIEW_FIRST_NAME REVIEW_LAST_NAME REVIEW_EMAIL REVIEW_PHONE].map { |k| ENV[k] }
-    if contact.any? { |v| v.to_s.empty? }
-      UI.important("Review notes not uploaded: set REVIEW_FIRST_NAME/LAST_NAME/EMAIL/PHONE to push fastlane/review_notes.txt")
-    else
-      version_id = sh("asc versions list --app #{APP_ID} --version #{get_version} --output json | jq -r '.data[0].id'", log: false).strip
-      detail_id = sh("asc review details-for-version --version-id #{version_id} --output json | jq -r '.data.id'", log: false).strip
-      sh("asc", "review", "details-update", "--id", detail_id,
-         "--contact-first-name", contact[0], "--contact-last-name", contact[1],
-         "--contact-email", contact[2], "--contact-phone", contact[3],
-         "--notes", "@file:#{File.expand_path('review_notes.txt', __dir__)}", "--output", "table")
-    end
+    push_review_details(invitation: nil)
   end
 
   desc "Upload App Store screenshots from fastlane/screenshots"
@@ -147,6 +134,14 @@ platform :ios do
     end
 
     api_key
+    # Reviewers need a live server to join: mint a fresh single-use invitation.
+    invitation = demo_invitation
+    if invitation.nil? && !options[:allow_no_demo]
+      UI.user_error!("Set DEMO_SERVER_SSH (e.g. root@vpn.example.com) so App Review gets a working invitation, " \
+                     "or pass allow_no_demo:true")
+    end
+    push_review_details(invitation: invitation)
+
     upload_to_app_store(
       app_identifier: APP_BUNDLE,
       app_version: get_version,
@@ -163,6 +158,42 @@ platform :ios do
         content_rights_contains_third_party_content: false
       }
     )
+  end
+
+  # Runs tools/server/tincmesh-server.sh on the demo server over SSH and returns
+  # the new invitation URL (valid for a week, single use), or nil without a server.
+  def demo_invitation
+    host = ENV["DEMO_SERVER_SSH"].to_s
+    return nil if host.empty?
+    device = "appreview#{Time.now.utc.strftime('%m%d%H%M')}"
+    script = File.expand_path("../tools/server/tincmesh-server.sh", __dir__)
+    output = sh("ssh #{host.shellescape} 'sh -s #{device}' < #{script.shellescape}", log: false)
+    url = output.lines.map(&:strip).find { |l| l.match?(%r{\A\S+/[A-Za-z0-9_-]{40,}\z}) }
+    UI.user_error!("No invitation URL in the server's output:\n#{output}") unless url
+    UI.success("Demo invitation for #{device}: #{url}")
+    url
+  end
+
+  # Review details go through asc. Apple requires the contact fields on every
+  # update, so they come from fastlane/.env (git-ignored):
+  #   REVIEW_FIRST_NAME, REVIEW_LAST_NAME, REVIEW_EMAIL, REVIEW_PHONE (+country code)
+  # {{DEMO_INVITATION}} in review_notes.txt is replaced by `invitation`.
+  def push_review_details(invitation:)
+    contact = %w[REVIEW_FIRST_NAME REVIEW_LAST_NAME REVIEW_EMAIL REVIEW_PHONE].map { |k| ENV[k] }
+    if contact.any? { |v| v.to_s.empty? }
+      UI.important("Review details not uploaded: set REVIEW_FIRST_NAME/LAST_NAME/EMAIL/PHONE in fastlane/.env")
+      return
+    end
+    notes = File.read(File.expand_path("review_notes.txt", __dir__))
+    notes = notes.gsub("{{DEMO_INVITATION}}",
+                       invitation || "(a fresh invitation is added when the app is submitted)")
+    version_id = sh("asc versions list --app #{APP_ID} --version #{get_version} --output json | jq -r '.data[0].id'", log: false).strip
+    detail_id = sh("asc review details-for-version --version-id #{version_id} --output json | jq -r '.data.id'", log: false).strip
+    sh("asc", "review", "details-update", "--id", detail_id,
+       "--contact-first-name", contact[0], "--contact-last-name", contact[1],
+       "--contact-email", contact[2], "--contact-phone", contact[3],
+       "--notes", notes, "--output", "table", log: false)
+    UI.success("Review contact and notes updated")
   end
 
   def get_version

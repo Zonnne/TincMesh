@@ -18,7 +18,10 @@ final class TunnelController {
     }
 
     var status: NEVPNStatus {
-        manager?.connection.status ?? .invalid
+        #if DEBUG
+        if DemoMode.isEnabled { return .connected }
+        #endif
+        return manager?.connection.status ?? .invalid
     }
 
     var isActive: Bool {
@@ -27,11 +30,17 @@ final class TunnelController {
 
     /// The network the VPN configuration points at.
     var configuredNetworkName: String? {
-        (manager?.protocolConfiguration as? NETunnelProviderProtocol)?.providerConfiguration?["network"] as? String
+        #if DEBUG
+        if DemoMode.isEnabled { return DemoMode.networkName }
+        #endif
+        return (manager?.protocolConfiguration as? NETunnelProviderProtocol)?.providerConfiguration?["network"] as? String
     }
 
     var isOnDemandEnabled: Bool {
-        manager?.isOnDemandEnabled ?? false
+        #if DEBUG
+        if DemoMode.isEnabled { return true }
+        #endif
+        return manager?.isOnDemandEnabled ?? false
     }
 
     func load(completion: (() -> Void)? = nil) {
@@ -178,6 +187,12 @@ final class TunnelController {
 
     /// Fetches tinc's view of the mesh from the extension; nil when disconnected.
     func fetchStatus(completion: @escaping (MeshStatus?) -> Void) {
+        #if DEBUG
+        if DemoMode.isEnabled {
+            DispatchQueue.main.async { completion(DemoMode.status) }
+            return
+        }
+        #endif
         send(.status) { data in
             completion(data.flatMap { $0.isEmpty ? nil : MeshStatus.decode($0) })
         }
