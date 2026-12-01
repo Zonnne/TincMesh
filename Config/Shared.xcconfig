@@ -2,10 +2,11 @@
 // The Network Extension and App Group capabilities must be enabled for
 // both App IDs in your Apple Developer account.
 
-BUNDLE_ID_PREFIX = com.example
+BUNDLE_ID_PREFIX = com.skychord
 APP_BUNDLE_ID = $(BUNDLE_ID_PREFIX).tincmesh
 APP_GROUP_IDENTIFIER = group.$(APP_BUNDLE_ID)
 
-// Your Apple Developer Team ID.
-DEVELOPMENT_TEAM = ZC8N6SR5R8
+// Apple Developer Team ID (SkyChord Limited Liability Company). A paid
+// organization team is required to ship a VPN app on the App Store.
+DEVELOPMENT_TEAM = CCY79CAUBM
 CODE_SIGN_STYLE = Automatic

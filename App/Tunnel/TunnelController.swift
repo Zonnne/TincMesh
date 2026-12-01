@@ -14,7 +14,7 @@ final class TunnelController {
     private var statusObserver: NSObjectProtocol?
 
     private var extensionBundleIdentifier: String {
-        (Bundle.main.bundleIdentifier ?? "com.example.tincmesh") + ".PacketTunnel"
+        (Bundle.main.bundleIdentifier ?? "com.skychord.tincmesh") + ".PacketTunnel"
     }
 
     var status: NEVPNStatus {

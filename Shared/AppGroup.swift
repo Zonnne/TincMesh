@@ -12,7 +12,7 @@ import Foundation
 enum AppGroup {
     /// Set per build in Config/Shared.xcconfig and exposed through Info.plist.
     static let identifier: String =
-        Bundle.main.object(forInfoDictionaryKey: "TincMeshAppGroup") as? String ?? "group.com.example.tincmesh"
+        Bundle.main.object(forInfoDictionaryKey: "TincMeshAppGroup") as? String ?? "group.com.skychord.tincmesh"
 
     static var containerURL: URL {
         #if TINCMESH_TESTS

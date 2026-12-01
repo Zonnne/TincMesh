@@ -1,0 +1,36 @@
+TincMesh connects your iPhone and iPad to a tinc mesh VPN, the open-source network you run on your own servers. There are no accounts, no subscriptions and no third-party servers: your devices talk directly to each other.
+
+TincMesh runs the real tinc 1.1 daemon inside iOS, so it works with stock tinc nodes on Linux, macOS, BSD and Windows and reads the same configuration files.
+
+SEE YOUR WHOLE MESH
+• Every device in the network, online or offline, with its VPN address
+• How traffic reaches each one: direct over UDP with round-trip time, relayed through another node, or over TCP
+• Details for each node: endpoint, path MTU, hops, encryption state, traffic counters and public key
+
+JOIN IN SECONDS
+• Scan or paste a tinc invitation QR code; keys are generated on your device and never leave it
+• Invite other devices with a QR code, and assign them an address automatically
+• Or create a brand-new network with this device as the first node
+
+STAY CONNECTED
+• One-tap connect, plus Always On (VPN On Demand)
+• Reconnects instantly when you switch between Wi‑Fi and cellular or wake your device
+• Multiple networks, switchable from the menu
+
+ROUTE IT YOUR WAY
+• Subnets announced by your peers are routed automatically
+• Opt in to an exit node to send all traffic through one of your own servers
+• Rule-based routing: send chosen domains or IP ranges through chosen nodes, with fallback and fastest-node groups
+• DNS servers, search domains and split DNS
+
+FOR POWER USERS
+• Edit tinc.conf and host files directly; changes apply with a live reload
+• Import and share host files
+• Built-in log viewer with selectable log levels
+
+PRIVACY
+TincMesh collects no data. There is no analytics, no tracking and no account. Your network configuration and private keys stay on your device and your own servers.
+
+TincMesh requires at least one tinc 1.1 node you control, usually a server with a public address. Setup instructions and a one-step server script are on the project page.
+
+TincMesh is free and open source under the GNU GPL v2 or later. Source code: https://github.com/Zonnne/TincMesh tinc is © Ivo Timmermans, Guus Sliepen and contributors.

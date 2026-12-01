@@ -1,0 +1,1 @@
+TincMesh is a client for the tinc 1.1 mesh VPN. Join your own network with a tinc invitation (paste or scan the QR code), see every device and how traffic reaches it, and connect with one tap. You need at least one tinc 1.1 node you control; see https://github.com/Zonnne/TincMesh for a one-step server setup script.

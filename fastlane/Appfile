@@ -1,0 +1,3 @@
+app_identifier("com.skychord.tincmesh")
+team_id("CCY79CAUBM")      # Developer Portal team (SkyChord Limited Liability Company)
+itc_team_id("129881420")   # App Store Connect provider

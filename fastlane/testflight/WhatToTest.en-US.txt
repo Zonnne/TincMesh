@@ -1,0 +1,7 @@
+Please test:
+• Joining a network with an invitation URL or QR code
+• Connecting and disconnecting, and Always On
+• Switching between Wi‑Fi and cellular while connected
+• Device list: Direct / Relayed / TCP status and round-trip times
+• Rule-based routing and exit nodes, if you use them
+Send feedback with a screenshot from TestFlight, or open an issue at https://github.com/Zonnne/TincMesh/issues

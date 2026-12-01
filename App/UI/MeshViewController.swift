@@ -244,6 +244,11 @@ final class MeshViewController: UITableViewController, UISearchResultsUpdating {
                 self?.navigationController?.pushViewController(NetworksViewController(), animated: true)
             },
         ]))
+        networkActions.append(UIMenu(options: .displayInline, children: [
+            UIAction(title: "About TincMesh", image: UIImage(systemName: "info.circle")) { [weak self] _ in
+                self?.navigationController?.pushViewController(AboutViewController(), animated: true)
+            },
+        ]))
         navigationItem.leftBarButtonItem = UIBarButtonItem(
             image: UIImage(systemName: "point.3.connected.trianglepath.dotted"),
             menu: UIMenu(title: "Networks", children: networkActions))

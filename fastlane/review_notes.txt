@@ -1,0 +1,11 @@
+TincMesh is a client for tinc (https://www.tinc-vpn.org), an open-source mesh VPN that users self-host. The app does not operate any VPN service or servers of its own and collects no user data. It uses NEPacketTunnelProvider to carry traffic only between the user's own tinc nodes.
+
+HOW TO TEST
+1. Open TincMesh and tap "Join with Invitation".
+2. Paste the invitation URL below (or tap "Create a Network" to make a standalone network on the device).
+3. Tap the toggle in the navigation bar and allow the VPN configuration.
+4. The device list shows the demo server as online and "Direct"; the VPN icon appears in the status bar.
+
+Demo invitation: <<ADD A FRESH `tinc invite` URL FROM YOUR DEMO SERVER BEFORE SUBMITTING>>
+
+Encryption: tunnel traffic is encrypted with the standard, published algorithms implemented by tinc 1.1 (Ed25519, X25519, ChaCha20-Poly1305). No proprietary cryptography. The app is not distributed in France or mainland China.

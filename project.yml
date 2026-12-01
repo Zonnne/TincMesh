@@ -15,7 +15,7 @@ configFiles:
 settings:
   base:
     SWIFT_VERSION: "5.0"
-    MARKETING_VERSION: "0.1.0"
+    MARKETING_VERSION: "1.0.0"
     CURRENT_PROJECT_VERSION: "1"
     IPHONEOS_DEPLOYMENT_TARGET: "16.0"
     ENABLE_USER_SCRIPT_SANDBOXING: YES
@@ -59,6 +59,9 @@ targets:
           - "*.entitlements"
           - "Info.plist"
       - path: Shared
+      # GPL text, shown under About → License.
+      - path: LICENSE
+        buildPhase: resources
     dependencies:
       - target: TincCore
       - target: PacketTunnel

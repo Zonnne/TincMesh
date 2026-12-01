@@ -1,0 +1,171 @@
+# TincMesh release automation.
+#
+#   fastlane beta              # xcodegen → archive → upload to TestFlight
+#   fastlane metadata          # push fastlane/metadata (text, URLs, review info) to App Store Connect
+#   fastlane screenshots_upload  # push fastlane/screenshots
+#   fastlane release           # upload metadata + latest build, submit for App Review
+#
+# Authentication uses an App Store Connect API key (no Apple ID / 2FA):
+#   ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_PATH
+# Defaults come from the `asc` CLI's stored profile, so on this Mac nothing needs to be set.
+# The key needs the Admin role so Xcode can register the App Group and
+# create the cloud-managed Apple Distribution certificate.
+
+default_platform(:ios)
+
+APP_ID      = "6841362009"
+APP_BUNDLE  = "com.skychord.tincmesh"
+TEAM_ID     = "CCY79CAUBM"
+BUILD_DIR   = File.expand_path("../build", __dir__)
+
+platform :ios do
+  private_lane :api_key do
+    key_id = ENV["ASC_KEY_ID"] || "35923HD524"
+    @key_path = File.expand_path(ENV["ASC_KEY_PATH"] || "~/.asc/keys/AuthKey_#{key_id}.p8")
+    @key_id = key_id
+    @issuer_id = ENV["ASC_ISSUER_ID"] || sh("asc auth issuer-id", log: false).strip
+    app_store_connect_api_key(
+      key_id: @key_id,
+      issuer_id: @issuer_id,
+      key_filepath: @key_path,
+      in_house: false
+    )
+  end
+
+  desc "Generate TincMesh.xcodeproj from project.yml"
+  lane :generate do
+    Dir.chdir("..") { sh("xcodegen", "generate") }
+  end
+
+  desc "Archive a signed App Store build into build/TincMesh.ipa"
+  lane :build do |options|
+    key = api_key
+    generate
+
+    build_number = options[:build_number] ||
+      (latest_testflight_build_number(api_key: key, app_identifier: APP_BUNDLE, initial_build_number: 0) + 1)
+    UI.message("Build number: #{build_number}")
+
+    auth = [
+      "-allowProvisioningUpdates",
+      "-authenticationKeyPath #{@key_path.shellescape}",
+      "-authenticationKeyID #{@key_id}",
+      "-authenticationKeyIssuerID #{@issuer_id}"
+    ].join(" ")
+
+    build_app(
+      project: "TincMesh.xcodeproj",
+      scheme: "TincMesh",
+      configuration: "Release",
+      export_method: "app-store",
+      output_directory: BUILD_DIR,
+      output_name: "TincMesh.ipa",
+      clean: true,
+      xcargs: "#{auth} CURRENT_PROJECT_VERSION=#{build_number} DEVELOPMENT_TEAM=#{TEAM_ID}",
+      export_xcargs: "-allowProvisioningUpdates",
+      export_team_id: TEAM_ID,
+      export_options: {
+        signingStyle: "automatic",
+        teamID: TEAM_ID,
+        manageAppVersionAndBuildNumber: false,
+        uploadSymbols: true
+      }
+    )
+  end
+
+  desc "Build and upload to TestFlight (internal testers get it automatically)"
+  lane :beta do |options|
+    options[:skip_build] ? api_key : build(options)
+    upload_to_testflight(
+      api_key: lane_context[SharedValues::APP_STORE_CONNECT_API_KEY],
+      app_identifier: APP_BUNDLE,
+      ipa: File.join(BUILD_DIR, "TincMesh.ipa"),
+      changelog: options[:changelog] || File.read("testflight/WhatToTest.en-US.txt"),
+      beta_app_description: File.read("testflight/BetaDescription.en-US.txt"),
+      beta_app_feedback_email: ENV["TINCMESH_FEEDBACK_EMAIL"],
+      distribute_external: options[:external] || false,
+      groups: options[:external] ? ["Public Beta"] : nil,
+      notify_external_testers: options[:external] || false,
+      skip_waiting_for_build_processing: !options[:external]
+    )
+  end
+
+  desc "Upload App Store metadata (no binary, no screenshots)"
+  lane :metadata do
+    api_key
+    upload_to_app_store(
+      app_identifier: APP_BUNDLE,
+      app_version: get_version,
+      skip_binary_upload: true,
+      skip_screenshots: true,
+      overwrite_screenshots: false,
+      force: true,
+      precheck_include_in_app_purchases: false,
+      run_precheck_before_submit: false
+    )
+
+    # Review details go through asc. Apple requires the contact fields on every
+    # update, so they come from the environment and are never committed:
+    #   REVIEW_FIRST_NAME, REVIEW_LAST_NAME, REVIEW_EMAIL, REVIEW_PHONE (+country code)
+    contact = %w[REVIEW_FIRST_NAME REVIEW_LAST_NAME REVIEW_EMAIL REVIEW_PHONE].map { |k| ENV[k] }
+    if contact.any? { |v| v.to_s.empty? }
+      UI.important("Review notes not uploaded: set REVIEW_FIRST_NAME/LAST_NAME/EMAIL/PHONE to push fastlane/review_notes.txt")
+    else
+      version_id = sh("asc versions list --app #{APP_ID} --version #{get_version} --output json | jq -r '.data[0].id'", log: false).strip
+      detail_id = sh("asc review details-for-version --version-id #{version_id} --output json | jq -r '.data.id'", log: false).strip
+      sh("asc", "review", "details-update", "--id", detail_id,
+         "--contact-first-name", contact[0], "--contact-last-name", contact[1],
+         "--contact-email", contact[2], "--contact-phone", contact[3],
+         "--notes", "@file:#{File.expand_path('review_notes.txt', __dir__)}", "--output", "table")
+    end
+  end
+
+  desc "Upload App Store screenshots from fastlane/screenshots"
+  lane :screenshots_upload do
+    api_key
+    upload_to_app_store(
+      app_identifier: APP_BUNDLE,
+      app_version: get_version,
+      skip_binary_upload: true,
+      skip_metadata: true,
+      overwrite_screenshots: true,
+      force: true,
+      precheck_include_in_app_purchases: false,
+      run_precheck_before_submit: false
+    )
+  end
+
+  desc "Submit the latest processed build for App Review"
+  lane :release do |options|
+    # GPL: About → Source Code links to tree/v<version>, so the tag must exist
+    # (and be pushed) for every version that ships.
+    tag = "v#{get_version}"
+    ensure_git_status_clean
+    unless git_tag_exists(tag: tag)
+      add_git_tag(tag: tag)
+      UI.important("Tagged #{tag}. Push it so the in-app source link works: git push origin #{tag}")
+    end
+
+    api_key
+    upload_to_app_store(
+      app_identifier: APP_BUNDLE,
+      app_version: get_version,
+      build_number: options[:build_number],   # default: latest build for this version
+      skip_binary_upload: true,
+      skip_screenshots: true,
+      force: true,
+      submit_for_review: true,
+      automatic_release: false,
+      precheck_include_in_app_purchases: false,
+      submission_information: {
+        add_id_info_uses_idfa: false,
+        export_compliance_uses_encryption: false,
+        content_rights_contains_third_party_content: false
+      }
+    )
+  end
+
+  def get_version
+    File.read(File.expand_path("../project.yml", __dir__))[/MARKETING_VERSION:\s*"([^"]+)"/, 1]
+  end
+end
