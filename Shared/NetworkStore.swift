@@ -129,8 +129,44 @@ final class NetworkStore {
         settings.routes = result.routes.filter { IPAddressRange($0) != nil }
         let network = TincNetwork(name: netname)
         try fileManager.moveItem(at: staging, to: network.directory)
+
+        // A plain `tinc invite` assigns no address: pick one in the inviter's range
+        // and announce it, so the invitation alone is enough to connect.
+        if network.interfaceAddresses(settings).isEmpty,
+           let me = network.nodeName,
+           let address = Self.suggestAddress(for: me, in: network),
+           var host = network.loadHost(me) {
+            host.append("Subnet", address.addressString)
+            try network.saveHost(me, host)
+            settings.addresses = [address.description]
+        }
         try network.saveSettings(settings)
         return network
+    }
+
+    /// A free IPv4 address for `node` in the range other nodes announce. A node
+    /// announcing only itself (e.g. `Subnet = 10.0.0.1/32`) is taken to sit in
+    /// that address's /24, the range a typical `tinc-up` routes into tinc.
+    static func suggestAddress(for node: String, in network: TincNetwork) -> IPAddressRange? {
+        let known = network.hostNames().filter { $0 != node }.flatMap(network.subnets(of:)).filter { $0.family == .v4 }
+        let range = known.first { !$0.isSingleHost && $0.prefix >= 16 && $0.prefix <= 30 }
+            ?? known.first(where: \.isSingleHost).map { $0.withPrefix(24) }
+        guard let range else { return nil }
+
+        let size = UInt32(1) << (32 - UInt32(range.prefix))
+        // Start from a spot derived from the name so devices joining at the same
+        // time are unlikely to collide; skip the network, .1 and broadcast addresses.
+        let seed = node.utf8.reduce(UInt32(2166136261)) { ($0 ^ UInt32($1)) &* 16777619 }
+        let taken = known.filter(\.isSingleHost)
+        let usable = size - 3
+        for offset in 0..<usable {
+            let index = 2 + (seed &+ offset) % usable
+            guard let candidate = range.ipv4Host(index) else { continue }
+            if !taken.contains(where: { $0.contains(candidate.withPrefix(32)) }) {
+                return candidate
+            }
+        }
+        return nil
     }
 
     private func uniqueNetName(_ base: String) -> String {

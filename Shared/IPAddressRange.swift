@@ -77,6 +77,25 @@ struct IPAddressRange: Hashable, CustomStringConvertible {
         return IPAddressRange(family: family, bytes: masked, prefix: prefix)
     }
 
+    /// The same address with a different prefix length.
+    func withPrefix(_ newPrefix: Int) -> IPAddressRange {
+        IPAddressRange(family: family, bytes: bytes, prefix: min(max(newPrefix, 0), maxPrefix))
+    }
+
+    /// Whether `other`'s address lies inside this range.
+    func contains(_ other: IPAddressRange) -> Bool {
+        other.family == family && other.withPrefix(prefix).network.bytes == network.bytes
+    }
+
+    /// The host at `index` within this IPv4 range (0 is the network address), at this range's prefix.
+    func ipv4Host(_ index: UInt32) -> IPAddressRange? {
+        guard family == .v4, prefix < 32, index < UInt32(1) << (32 - UInt32(prefix)) else { return nil }
+        let base = network.bytes.reduce(UInt32(0)) { $0 << 8 | UInt32($1) }
+        let value = base | index
+        let bytes = [24, 16, 8, 0].map { UInt8(truncatingIfNeeded: value >> UInt32($0)) }
+        return IPAddressRange(family: .v4, bytes: bytes, prefix: prefix)
+    }
+
     /// Dotted-quad netmask (IPv4 only).
     var subnetMaskString: String {
         let mask: UInt32 = prefix == 0 ? 0 : ~UInt32(0) << (32 - UInt32(prefix))

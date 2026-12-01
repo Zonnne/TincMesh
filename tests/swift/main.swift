@@ -5,6 +5,8 @@
 //   create <port>              create network "alpha" through NetworkStore
 //   invite <port>              print an invitation URL for "phone" from alpha
 //   join <url>                 join with NetworkStore (as the app does)
+//   invite-plain <port>        print an invitation for "tablet" without an address
+//   join-plain <url>           join it; the app must pick an address itself
 //   status <status.json>       decode a tinc status snapshot with MeshStatus
 import Foundation
 
@@ -89,13 +91,34 @@ case "create":
     try! store.importHost(name: "server", contents: "Address = 192.0.2.1\nSubnet = 10.77.5.0/24\nEd25519PublicKey = \(host.value("Ed25519PublicKey")!)\n", into: network)
     check(network.staticRoutes(network.loadSettings()).map(\.description).sorted() == ["10.77.0.0/24", "10.77.5.0/24"], "static routes include peer subnets")
     check((try? store.importHost(name: "nokey", contents: "Address = 1.2.3.4\n", into: network)) == nil, "host without key rejected")
+    let inRange = NetworkStore.suggestAddress(for: "tablet", in: network)
+    check(inRange.map { IPAddressRange("10.77.5.0/24")!.contains($0) && $0.prefix == 24 } == true, "address picked in a peer's range: \(String(describing: inRange))")
     try! store.removeHost(name: "server", from: network)
+    let besideAlpha = NetworkStore.suggestAddress(for: "tablet", in: network)
+    check(besideAlpha.map { IPAddressRange("10.77.0.0/24")!.contains($0) && $0.addressString != "10.77.0.1" } == true, "address picked in the /24 of a single-host Subnet: \(String(describing: besideAlpha))")
 
 case "invite":
     let network = store.network(named: "alpha")!
     let url = try! store.invite(network: network, invitee: "phone", address: "127.0.0.1:\(args[3])",
                                 vpnAddress: IPAddressRange("10.77.0.9/24"))
     print(url)
+
+case "invite-plain":
+    // What a plain `tinc invite` gives: no address for the new device.
+    let network = store.network(named: "alpha")!
+    print(try! store.invite(network: network, invitee: "tablet", address: "127.0.0.1:\(args[3])", vpnAddress: nil))
+
+case "join-plain":
+    do {
+        let network = try store.join(invitation: args[3], netname: nil)
+        let addresses = network.loadSettings().addresses
+        check(addresses.count == 1 && IPAddressRange("10.77.0.0/24")!.contains(IPAddressRange(addresses[0])!), "address assigned in alpha's /24: \(addresses)")
+        check(network.subnets(of: "tablet").map(\.description) == [IPAddressRange(addresses[0])!.withPrefix(32).description], "address announced as Subnet")
+        check(network.validate() == nil, "valid: \(network.validate() ?? "")")
+        print(IPAddressRange(addresses[0])!.addressString)
+    } catch {
+        check(false, "join failed: \(error.localizedDescription)")
+    }
 
 case "join":
     do {

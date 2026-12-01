@@ -15,6 +15,12 @@ enum AppGroup {
         Bundle.main.object(forInfoDictionaryKey: "TincMeshAppGroup") as? String ?? "group.com.example.tincmesh"
 
     static var containerURL: URL {
+        #if TINCMESH_TESTS
+        // tests/run_tests.sh points each run at its own directory.
+        if let path = ProcessInfo.processInfo.environment["TINCMESH_CONTAINER"] {
+            return URL(fileURLWithPath: path, isDirectory: true)
+        }
+        #endif
         if let url = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: identifier) {
             return url
         }

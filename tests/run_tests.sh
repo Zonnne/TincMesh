@@ -153,7 +153,7 @@ SWIFTC=${SWIFTC:-$(command -v swiftc || true)}
 if [ -z "$SWIFTC" ]; then
 	echo "SKIP: no swiftc found (set SWIFTC=/path/to/swiftc)"
 else
-	"$SWIFTC" -swift-version 5 -module-name TincMeshShared -I ../TincCore/include \
+	"$SWIFTC" -swift-version 5 -module-name TincMeshShared -D TINCMESH_TESTS -I ../TincCore/include \
 		swift/main.swift swift/LinuxShims.swift ../Shared/*.swift \
 		"$BUILD/libtinccore.a" -lz -o "$BUILD/shared_tests" || fail "compiling Shared/"
 	C="$WORK/container"
@@ -162,13 +162,19 @@ else
 	"$BUILD/shared_tests" "$C" create "$SPORT" || fail "NetworkStore.create"
 	"$BUILD/shared_tests" "$C" rules || fail "PolicyRules"
 	SURL=$("$BUILD/shared_tests" "$C" invite "$SPORT" | head -1) || fail "NetworkStore.invite"
+	# Before the responder starts: it loads the invitation key once, and a new key is
+	# made whenever no invitation is outstanding.
+	PURL=$("$BUILD/shared_tests" "$C" invite-plain "$SPORT" | head -1) || fail "plain invitation"
 	"$BUILD/node_harness" responder "$C/networks/alpha" "$WORK/swift-alpha.log" 10.77.0.1 >"$WORK/swift-alpha.out" 2>&1 &
 	PIDS="$PIDS $!"
 	for _ in $(seq 50); do grep -q "responder ready" "$WORK/swift-alpha.out" && break; sleep 0.1; done
 	"$BUILD/shared_tests" "$C" join "$SURL" || fail "NetworkStore.join"
 	"$BUILD/node_harness" ping "$C/networks/alpha-2" "$WORK/swift-phone.log" 10.77.0.9 10.77.0.1 alpha || fail "joined network (created by Swift) cannot reach alpha"
 	"$BUILD/shared_tests" "$C" status "$C/networks/alpha-2/status.json" || fail "MeshStatus decoding"
-	pass "Swift Shared/ layer: create, invite, join, connect, rules, decode status"
+	"$BUILD/shared_tests" "$C" join-plain "$PURL" >"$WORK/join-plain.out" || { cat "$WORK/join-plain.out"; fail "joining with a plain invitation"; }
+	PADDR=$(head -1 "$WORK/join-plain.out")
+	"$BUILD/node_harness" ping "$C/networks/alpha-3" "$WORK/swift-tablet.log" "$PADDR" 10.77.0.1 alpha || fail "device joined with a plain invitation cannot reach alpha"
+	pass "Swift Shared/ layer: create, invite, join (with and without an assigned address), connect, rules, decode status"
 fi
 
 echo "ALL TESTS PASSED"

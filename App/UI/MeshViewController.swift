@@ -139,9 +139,11 @@ final class MeshViewController: UITableViewController, UISearchResultsUpdating {
 
     private func rebuild() {
         guard let network else {
-            deviceSections = []
+            // Swap the header before emptying the sections: setting tableHeaderView
+            // relayouts the table with its old section count, which asks for titles.
             tableView.backgroundView = welcomeView
             tableView.tableHeaderView = nil
+            deviceSections = []
             tableView.reloadData()
             return
         }
