@@ -131,21 +131,6 @@ A policy is a tinc node name, a group, `DIRECT` or `REJECT`. The first matching 
 - Apps that bypass system DNS (DNS-over-HTTPS, hard-coded addresses) only match IP rules.
 - The first lookup through a node may take a second or two while tinc sets up encryption with it.
 
-## Releasing (App Store / TestFlight)
-
-Release automation lives in [`fastlane/`](fastlane) and uses the App Store Connect API key stored by the [`asc`](https://github.com/rorkai/App-Store-Connect-CLI) CLI (override with `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_PATH`). Signing is automatic: Xcode creates the cloud-managed Apple Distribution certificate and the profiles.
-
-```sh
-fastlane beta                     # xcodegen → archive (next build number) → TestFlight "Team" group
-fastlane beta external:true       # …and send to the "Public Beta" group (needs Beta App Review)
-fastlane metadata                 # push fastlane/metadata to App Store Connect
-scripts/capture-screenshots.sh    # render iPhone 6.9" + iPad 13" screenshots from the Debug demo mesh
-fastlane screenshots_upload       # push fastlane/screenshots/en-US
-fastlane release                  # submit the latest build of MARKETING_VERSION for review
-```
-
-Bump `MARKETING_VERSION` in `project.yml` for each App Store version. `fastlane release` tags the commit `v<version>`. Push that tag (`git push origin v<version>`) before the version ships: **About → Source Code** in the app links to it, which is how each shipped binary points to its exact GPL source. Review contact details live in the git-ignored `fastlane/.env` (`REVIEW_FIRST_NAME`, `REVIEW_LAST_NAME`, `REVIEW_EMAIL`, `REVIEW_PHONE`). `fastlane release` also needs `DEMO_SERVER_SSH` (for example `root@vpn.example.com`), a public server set up with `tools/server/tincmesh-server.sh`: it mints a fresh single-use invitation there and puts it in the review notes, since App Review must be able to join a live network. Screenshots come from a Debug-only demo mode (`App/Debug/DemoMode.swift`, launch argument `-demoMesh`) that fakes a connected mesh in the Simulator. The app is free and available everywhere except mainland China (VPN apps need a MIIT license there) and France (shipping its own encryption requires an ANSSI declaration there).
-
 ## Tests
 
 The C core and the Swift `Shared/` layer are tested on Linux (or macOS) without Xcode. The tests drive the exact functions the app and extension call:
