@@ -10,6 +10,22 @@ HOW TO TEST WITH OUR DEMO SERVER
 TESTING WITHOUT A SERVER
 Tap "Create a Network", enter "home" as the network name, "phone" as the device name and "10.0.0.1/24" as the VPN address, tap Create, then tap the switch in the top-right corner. The tunnel starts and shows "Connected"; this device is the only node in its new network.
 
+VPN DATA PRACTICES
+TincMesh is a client for tinc, an open-source mesh VPN that users run on their own servers. SkyChord does not operate a VPN service, and the app has no accounts, analytics, advertising or crash reporting, and makes no network requests to us.
+
+1. What user information is the app collecting using VPN?
+None. TincMesh does not collect any user information, including browsing activity, DNS queries, IP addresses, traffic contents or device identifiers. The tunnel carries the user's traffic, end-to-end encrypted, only to the tinc nodes in the user's own network (servers and devices the user or their network administrator runs), as set by the user's own configuration. The network configuration, private keys and the tinc log are stored only on the device, in the app's container, and are never sent to us.
+
+2. For what purposes are you collecting this information?
+Not applicable: no information is collected, so there are no uses of it.
+
+3. Will the data be shared with any third parties?
+No. No data is collected, so none is shared or stored by us or any third party.
+
+Demo server for App Review: we run a single isolated tinc node (138.2.50.158) so the app can be tested. Joined devices can only reach that node, and their traffic is not forwarded to the Internet or anywhere else. Like any tinc server, it writes connection events (node name, IP address, time) to its system log; this is used only to operate the demo and is not shared.
+
+Our privacy policy states the same: https://github.com/Zonnne/TincMesh/blob/main/PRIVACY.md
+
 Encryption: tunnel traffic is encrypted with standard, published algorithms implemented by tinc 1.1 (Ed25519, X25519, ChaCha20-Poly1305). No proprietary cryptography. The app is not distributed in France or mainland China.
 
 Source code (GPL-2.0-or-later): https://github.com/Zonnne/TincMesh
